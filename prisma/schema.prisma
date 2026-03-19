@@ -1,0 +1,375 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "sqlserver"
+  schemas  = ["analytics", "auth", "core", "mkt", "mtrk"]
+}
+
+model Permissions {
+  permission_id   BigInt            @id(map: "PK_Permissions") @default(autoincrement())
+  code            String            @unique(map: "UQ_Permissions_code") @db.NVarChar(120)
+  description     String?           @db.NVarChar(255)
+  RolePermissions RolePermissions[]
+
+  @@schema("auth")
+}
+
+model RolePermissions {
+  role_id       BigInt
+  permission_id BigInt
+  Permissions   Permissions @relation(fields: [permission_id], references: [permission_id], onUpdate: NoAction, map: "FK_RolePermissions_Permissions")
+  Roles         Roles       @relation(fields: [role_id], references: [role_id], onUpdate: NoAction, map: "FK_RolePermissions_Roles")
+
+  @@id([role_id, permission_id], map: "PK_RolePermissions")
+  @@schema("auth")
+}
+
+model Roles {
+  role_id         BigInt            @id(map: "PK_Roles") @default(autoincrement())
+  tenant_id       BigInt
+  name            String            @db.NVarChar(80)
+  description     String?           @db.NVarChar(255)
+  is_system       Boolean           @default(false, map: "DF_Roles_is_system")
+  created_at      DateTime          @default(dbgenerated("sysutcdatetime()"), map: "DF_Roles_created_at")
+  RolePermissions RolePermissions[]
+  Tenants         Tenants           @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Roles_Tenants")
+  UserRoles       UserRoles[]
+
+  @@unique([tenant_id, name], map: "UQ_Roles_tenant_name")
+  @@schema("auth")
+}
+
+model Tenants {
+  tenant_id              BigInt                   @id(map: "PK_Tenants") @default(autoincrement())
+  nome                   String                   @db.NVarChar(200)
+  slug                   String                   @unique(map: "UQ_Tenants_slug") @db.NVarChar(80)
+  status                 String                   @default("active", map: "DF_Tenants_status") @db.VarChar(20)
+  created_at             DateTime                 @default(dbgenerated("sysutcdatetime()"), map: "DF_Tenants_created_at")
+  updated_at             DateTime?
+  Audiences              Audiences[]
+  CampaignAudiences      CampaignAudiences[]
+  Campanhas              Campanhas[]
+  Contatos               Contatos[]
+  DailyCampaignMetrics   DailyCampaignMetrics[]
+  EmailValidationHistory EmailValidationHistory[]
+  EmailValidations       EmailValidations[]
+  Eventos                Eventos[]
+  ImportJobs             ImportJobs[]
+  Links                  Links[]
+  Mensagens              Mensagens[]
+  Roles                  Roles[]
+  TenantUsers            TenantUsers[]
+  Unsubscribes           Unsubscribes[]
+  UserRoles              UserRoles[]
+
+  @@schema("core")
+}
+
+model TenantUsers {
+  tenant_user_id BigInt    @id(map: "PK_TenantUsers") @default(autoincrement())
+  tenant_id      BigInt
+  user_id        BigInt
+  status         String    @default("active", map: "DF_TenantUsers_status") @db.VarChar(20)
+  joined_at      DateTime?
+  created_at     DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_TenantUsers_created_at")
+  Tenants        Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_TenantUsers_Tenants")
+  Users          Users     @relation(fields: [user_id], references: [user_id], onUpdate: NoAction, map: "FK_TenantUsers_Users")
+
+  @@unique([tenant_id, user_id], map: "UQ_TenantUsers_tenant_user")
+  @@index([user_id], map: "IX_TenantUsers_user")
+  @@schema("auth")
+}
+
+model UserRoles {
+  tenant_id  BigInt
+  user_id    BigInt
+  role_id    BigInt
+  created_at DateTime @default(dbgenerated("sysutcdatetime()"), map: "DF_UserRoles_created_at")
+  Roles      Roles    @relation(fields: [role_id], references: [role_id], onUpdate: NoAction, map: "FK_UserRoles_Roles")
+  Tenants    Tenants  @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_UserRoles_Tenants")
+  Users      Users    @relation(fields: [user_id], references: [user_id], onUpdate: NoAction, map: "FK_UserRoles_Users")
+
+  @@id([tenant_id, user_id, role_id], map: "PK_UserRoles")
+  @@index([user_id], map: "IX_UserRoles_user")
+  @@schema("auth")
+}
+
+model Users {
+  user_id       BigInt        @id(map: "PK_Users") @default(autoincrement())
+  email         String        @unique(map: "UQ_Users_email") @db.NVarChar(320)
+  password_hash String?       @db.NVarChar(255)
+  name          String?       @db.NVarChar(200)
+  status        String        @default("active", map: "DF_Users_status") @db.VarChar(20)
+  created_at    DateTime      @default(dbgenerated("sysutcdatetime()"), map: "DF_Users_created_at")
+  updated_at    DateTime?
+  last_login_at DateTime?
+  ImportJobs    ImportJobs[]
+  TenantUsers   TenantUsers[]
+  UserRoles     UserRoles[]
+
+  @@schema("auth")
+}
+
+model Campanhas {
+  cid                  BigInt                 @id(map: "PK_Campanhas") @default(autoincrement())
+  tenant_id            BigInt
+  nome                 String                 @db.NVarChar(200)
+  descricao            String?                @db.NVarChar(500)
+  assunto              String?                @db.NVarChar(255)
+  remetente_nome       String?                @db.NVarChar(200)
+  remetente_email      String?                @db.NVarChar(320)
+  status               String                 @default("draft", map: "DF_Campanhas_status") @db.VarChar(20)
+  scheduled_at         DateTime?
+  created_at           DateTime               @default(dbgenerated("sysutcdatetime()"), map: "DF_Campanhas_created_at")
+  updated_at           DateTime?
+  CampaignAudiences    CampaignAudiences[]
+  Tenants              Tenants                @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Campanhas_Tenants")
+  DailyCampaignMetrics DailyCampaignMetrics[]
+  Mensagens            Mensagens[]
+  Unsubscribes         Unsubscribes[]
+
+  @@unique([tenant_id, nome], map: "UQ_Campanhas_tenant_nome")
+  @@index([tenant_id, status, scheduled_at], map: "IX_Campanhas_tenant_status_scheduled")
+  @@schema("mtrk")
+}
+
+model Contatos {
+  rid                    BigInt                   @id(map: "PK_Contatos") @default(autoincrement())
+  tenant_id              BigInt
+  email                  String                   @db.NVarChar(320)
+  nome                   String?                  @db.NVarChar(200)
+  status                 String                   @default("A", map: "DF_Contatos_status") @db.Char(1)
+  created_at             DateTime                 @default(dbgenerated("sysutcdatetime()"), map: "DF_Contatos_created_at")
+  updated_at             DateTime?
+  AudienceContacts       AudienceContacts[]
+  Tenants                Tenants                  @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Contatos_Tenants")
+  EmailValidationHistory EmailValidationHistory[]
+  EmailValidations       EmailValidations?
+  Eventos                Eventos[]
+  Mensagens              Mensagens[]
+  Unsubscribes           Unsubscribes[]
+
+  @@unique([tenant_id, email], map: "UQ_Contatos_tenant_email")
+  @@index([tenant_id, status], map: "IX_Contatos_tenant_status")
+  @@schema("mtrk")
+}
+
+model Eventos {
+  eid        BigInt    @id(map: "PK_Eventos") @default(autoincrement())
+  tenant_id  BigInt
+  mid        BigInt
+  rid        BigInt
+  lid        BigInt?
+  tipo       String    @db.VarChar(20)
+  reason     String?   @db.NVarChar(400)
+  source     String?   @db.VarChar(50)
+  created_at DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_Eventos_created_at")
+  source_ip  String?   @db.VarChar(45)
+  user_agent String?   @db.NVarChar(400)
+  meta_json  String?   @db.NVarChar(Max)
+  Contatos   Contatos  @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_Eventos_Contatos")
+  Links      Links?    @relation(fields: [lid], references: [lid], onDelete: NoAction, onUpdate: NoAction, map: "FK_Eventos_Links")
+  Mensagens  Mensagens @relation(fields: [mid], references: [mid], onUpdate: NoAction, map: "FK_Eventos_Mensagens")
+  Tenants    Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Eventos_Tenants")
+
+  @@schema("mtrk")
+}
+
+model Links {
+  lid        BigInt    @id(map: "PK_Links") @default(autoincrement())
+  tenant_id  BigInt
+  mid        BigInt
+  url        String    @db.NVarChar(2048)
+  url_hash   Bytes?    @db.VarBinary(32)
+  created_at DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_Links_created_at")
+  Eventos    Eventos[]
+  Mensagens  Mensagens @relation(fields: [mid], references: [mid], onUpdate: NoAction, map: "FK_Links_Mensagens")
+  Tenants    Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Links_Tenants")
+
+  @@unique([mid, url], map: "UQ_Links_mid_url")
+  @@schema("mtrk")
+}
+
+model Mensagens {
+  mid              BigInt         @id(map: "PK_Mensagens") @default(autoincrement())
+  tenant_id        BigInt
+  cid              BigInt
+  rid              BigInt
+  subject_override String?        @db.NVarChar(255)
+  status           String         @default("queued", map: "DF_Mensagens_status") @db.VarChar(20)
+  smtp_message_id  String?        @db.NVarChar(255)
+  return_path      String?        @db.NVarChar(320)
+  created_at       DateTime       @default(dbgenerated("sysutcdatetime()"), map: "DF_Mensagens_created_at")
+  sent_at          DateTime?
+  last_event_at    DateTime?
+  Eventos          Eventos[]
+  Links            Links[]
+  Campanhas        Campanhas      @relation(fields: [cid], references: [cid], onUpdate: NoAction, map: "FK_Mensagens_Campanhas")
+  Contatos         Contatos       @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_Mensagens_Contatos")
+  Tenants          Tenants        @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Mensagens_Tenants")
+  Unsubscribes     Unsubscribes[]
+
+  @@unique([cid, rid], map: "UQ_Mensagens_cid_rid")
+  @@index([tenant_id, cid, status], map: "IX_Mensagens_tenant_cid_status")
+  @@schema("mtrk")
+}
+
+model Unsubscribes {
+  uid        BigInt     @id(map: "PK_Unsubscribes") @default(autoincrement())
+  tenant_id  BigInt
+  rid        BigInt
+  cid        BigInt?
+  mid        BigInt?
+  scope      String     @default("global", map: "DF_Unsubscribes_scope") @db.VarChar(20)
+  reason     String?    @db.NVarChar(400)
+  created_at DateTime   @default(dbgenerated("sysutcdatetime()"), map: "DF_Unsubscribes_created_at")
+  Campanhas  Campanhas? @relation(fields: [cid], references: [cid], onDelete: NoAction, onUpdate: NoAction, map: "FK_Unsubscribes_Campanhas")
+  Contatos   Contatos   @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_Unsubscribes_Contatos")
+  Mensagens  Mensagens? @relation(fields: [mid], references: [mid], onDelete: NoAction, onUpdate: NoAction, map: "FK_Unsubscribes_Mensagens")
+  Tenants    Tenants    @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Unsubscribes_Tenants")
+
+  @@schema("mtrk")
+}
+
+model DailyCampaignMetrics {
+  tenant_id         BigInt
+  cid               BigInt
+  date              DateTime  @db.Date
+  sent_count        BigInt    @default(0, map: "DF_DCM_sent")
+  delivered_count   BigInt    @default(0, map: "DF_DCM_delivered")
+  open_count        BigInt    @default(0, map: "DF_DCM_open")
+  click_count       BigInt    @default(0, map: "DF_DCM_click")
+  bounce_count      BigInt    @default(0, map: "DF_DCM_bounce")
+  complaint_count   BigInt    @default(0, map: "DF_DCM_complaint")
+  unsubscribe_count BigInt    @default(0, map: "DF_DCM_unsub")
+  lead_count        BigInt    @default(0, map: "DF_DCM_lead")
+  updated_at        DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_DCM_updated_at")
+  Campanhas         Campanhas @relation(fields: [cid], references: [cid], onUpdate: NoAction, map: "FK_DailyCampaignMetrics_Campanhas")
+  Tenants           Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_DailyCampaignMetrics_Tenants")
+
+  @@id([tenant_id, cid, date], map: "PK_DailyCampaignMetrics")
+  @@index([tenant_id, date], map: "IX_DCM_tenant_date")
+  @@schema("analytics")
+}
+
+model AudienceContacts {
+  audience_id BigInt
+  rid         BigInt
+  added_at    DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_AudienceContacts_added_at")
+  Audiences   Audiences @relation(fields: [audience_id], references: [audience_id], onUpdate: NoAction, map: "FK_AudienceContacts_Audiences")
+  Contatos    Contatos  @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_AudienceContacts_Contatos")
+
+  @@id([audience_id, rid], map: "PK_AudienceContacts")
+  @@index([rid], map: "IX_AudienceContacts_rid")
+  @@schema("mkt")
+}
+
+model Audiences {
+  audience_id       BigInt              @id(map: "PK_Audiences") @default(autoincrement())
+  tenant_id         BigInt
+  name              String              @db.NVarChar(200)
+  description       String?             @db.NVarChar(500)
+  status            String              @default("active", map: "DF_Audiences_status") @db.VarChar(20)
+  created_at        DateTime            @default(dbgenerated("sysutcdatetime()"), map: "DF_Audiences_created_at")
+  updated_at        DateTime?
+  AudienceContacts  AudienceContacts[]
+  Tenants           Tenants             @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_Audiences_Tenants")
+  CampaignAudiences CampaignAudiences[]
+  ImportJobs        ImportJobs[]
+
+  @@unique([tenant_id, name], map: "UQ_Audiences_tenant_name")
+  @@schema("mkt")
+}
+
+model CampaignAudiences {
+  tenant_id   BigInt
+  cid         BigInt
+  audience_id BigInt
+  created_at  DateTime  @default(dbgenerated("sysutcdatetime()"), map: "DF_CampaignAudiences_created_at")
+  Audiences   Audiences @relation(fields: [audience_id], references: [audience_id], onUpdate: NoAction, map: "FK_CampaignAudiences_Audiences")
+  Campanhas   Campanhas @relation(fields: [cid], references: [cid], onUpdate: NoAction, map: "FK_CampaignAudiences_Campanhas")
+  Tenants     Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_CampaignAudiences_Tenants")
+
+  @@id([cid, audience_id], map: "PK_CampaignAudiences")
+  @@index([tenant_id, audience_id], map: "IX_CampaignAudiences_tenant_audience")
+  @@schema("mkt")
+}
+
+model EmailValidationHistory {
+  validation_id     BigInt   @id(map: "PK_EmailValidationHistory") @default(autoincrement())
+  tenant_id         BigInt
+  rid               BigInt
+  status            String   @db.VarChar(20)
+  reason_code       String?  @db.NVarChar(60)
+  score             Int?     @db.TinyInt
+  validated_at      DateTime @default(dbgenerated("sysutcdatetime()"), map: "DF_EmailValidationHistory_validated_at")
+  validator_version String?  @db.NVarChar(40)
+  details_json      String?  @db.NVarChar(Max)
+  Contatos          Contatos @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_EmailValidationHistory_Contatos")
+  Tenants           Tenants  @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_EmailValidationHistory_Tenants")
+
+  @@index([tenant_id, rid, validated_at(sort: Desc)], map: "IX_EmailValidationHistory_tenant_rid_time")
+  @@schema("mkt")
+}
+
+model EmailValidations {
+  rid               BigInt    @id(map: "PK_EmailValidations")
+  tenant_id         BigInt
+  status            String    @db.VarChar(20)
+  reason_code       String?   @db.NVarChar(60)
+  score             Int?      @db.TinyInt
+  validated_at      DateTime?
+  validator_version String?   @db.NVarChar(40)
+  details_json      String?   @db.NVarChar(Max)
+  Contatos          Contatos  @relation(fields: [rid], references: [rid], onUpdate: NoAction, map: "FK_EmailValidations_Contatos")
+  Tenants           Tenants   @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_EmailValidations_Tenants")
+
+  @@index([tenant_id, status, validated_at], map: "IX_EmailValidations_tenant_status")
+  @@schema("mkt")
+}
+
+model ImportJobs {
+  import_job_id       BigInt       @id(map: "PK_ImportJobs") @default(autoincrement())
+  tenant_id           BigInt
+  audience_id         BigInt?
+  uploaded_by_user_id BigInt?
+  file_name           String?      @db.NVarChar(255)
+  file_hash           Bytes?       @db.VarBinary(32)
+  status              String       @default("queued", map: "DF_ImportJobs_status") @db.VarChar(20)
+  rows_total          Int?
+  rows_ok             Int?
+  rows_error          Int?
+  rows_inserted       Int?
+  rows_duplicated     Int?
+  created_at          DateTime     @default(dbgenerated("sysutcdatetime()"), map: "DF_ImportJobs_created_at")
+  started_at          DateTime?
+  finished_at         DateTime?
+  Audiences           Audiences?   @relation(fields: [audience_id], references: [audience_id], onDelete: NoAction, onUpdate: NoAction, map: "FK_ImportJobs_Audiences")
+  Tenants             Tenants      @relation(fields: [tenant_id], references: [tenant_id], onUpdate: NoAction, map: "FK_ImportJobs_Tenants")
+  Users               Users?       @relation(fields: [uploaded_by_user_id], references: [user_id], onDelete: NoAction, onUpdate: NoAction, map: "FK_ImportJobs_Users")
+  ImportRows          ImportRows[]
+
+  @@index([tenant_id, status, created_at], map: "IX_ImportJobs_tenant_status")
+  @@schema("mkt")
+}
+
+model ImportRows {
+  import_row_id    BigInt     @id(map: "PK_ImportRows") @default(autoincrement())
+  import_job_id    BigInt
+  row_number       Int
+  raw_email        String?    @db.NVarChar(320)
+  raw_name         String?    @db.NVarChar(200)
+  normalized_email String?    @db.NVarChar(320)
+  parse_status     String     @default("ok", map: "DF_ImportRows_parse_status") @db.VarChar(20)
+  error_code       String?    @db.NVarChar(50)
+  error_detail     String?    @db.NVarChar(400)
+  created_at       DateTime   @default(dbgenerated("sysutcdatetime()"), map: "DF_ImportRows_created_at")
+  ImportJobs       ImportJobs @relation(fields: [import_job_id], references: [import_job_id], onUpdate: NoAction, map: "FK_ImportRows_ImportJobs")
+
+  @@unique([import_job_id, row_number], map: "UQ_ImportRows_job_row")
+  @@index([import_job_id, parse_status], map: "IX_ImportRows_job_status")
+  @@schema("mkt")
+}
