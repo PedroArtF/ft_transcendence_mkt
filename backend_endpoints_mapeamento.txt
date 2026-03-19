@@ -1,0 +1,149 @@
+## 1. Criar audiência
+
+- Endpoint: /api/v1/mkt/audiences
+- Método: POST
+- Payload:
+  {
+    "tenant_id": "string (obrigatório)",
+    "name": "string (obrigatório)",
+    "description": "string (opcional)"
+  }
+- Response:
+  {
+    "audience_id": "string",
+    "tenant_id": "string",
+    "name": "string",
+    "description": "string"
+  }
+- Fluxo: Chamar o endpoint com os dados. Salvar o audience_id retornado para uso posterior.
+- Observações: tenant_id e name são obrigatórios.
+
+---
+
+## 2. Adicionar contatos à audiência
+
+- Endpoint: (Não há rota REST explícita, mas o service aceita bulk via CSV)
+- Método: (Provável POST, mas rota não encontrada)
+- Payload: Array de objetos { email, name? }
+- Response: Quantidade de contatos adicionados.
+- Fluxo: Para cada contato, verifica se já existe pelo email. Se não existir, cria. Se já existir na audiência, ignora.
+- Observações: Não duplica contatos. Se já existir, não adiciona de novo.
+
+---
+
+## 3. Listar audiências
+
+- Endpoint: (Não encontrado endpoint GET para audiências)
+- Método: (Não implementado)
+- Payload: N/A
+- Response: N/A
+- Fluxo: N/A
+- Observações: Não há rota GET para listar audiências.
+
+---
+
+## 4. Criar campanha
+
+- Endpoint: /api/v1/mtrk/campaigns
+- Método: POST
+- Payload:
+  {
+    "tenant_id": "string (obrigatório)",
+    "nome": "string (obrigatório)",
+    "descricao": "string (opcional)",
+    "inicio": "string (opcional)",
+    "fim": "string (opcional)",
+    "status": "string (opcional)"
+  }
+- Response:
+  {
+    "cid": "string",
+    "tenant_id": "string",
+    "nome": "string",
+    "descricao": "string",
+    "inicio": "string",
+    "fim": "string",
+    "status": "string"
+  }
+- Fluxo: Chamar o endpoint e guardar o cid retornado.
+- Observações: tenant_id e nome obrigatórios.
+
+---
+
+## 5. Associar audiência à campanha
+
+- Endpoint: /api/v1/mkt/campaign-audiences
+- Método: POST
+- Payload:
+  {
+    "tenant_id": "string",
+    "cid": "string",
+    "audience_id": "string"
+  }
+- Response:
+  {
+    "tenant_id": "string",
+    "cid": "string",
+    "audience_id": "string"
+  }
+- Fluxo: Chamar uma vez para cada associação. Para múltiplas audiências, fazer múltiplas chamadas.
+- Observações: Não há endpoint para associar várias de uma vez.
+
+---
+
+## 6. Listar campanhas
+
+- Endpoint: /api/v1/mtrk/campaigns?tenant_id=...&limit=...&offset=...
+- Método: GET
+- Payload: Query params: tenant_id (obrigatório), limit (opcional), offset (opcional)
+- Response: Array de campanhas:
+  [
+    {
+      "cid": "string",
+      "tenant_id": "string",
+      "nome": "string",
+      "descricao": "string",
+      "inicio": "string",
+      "fim": "string",
+      "status": "string"
+    }
+  ]
+- Fluxo: Chamar endpoint passando o tenant_id.
+- Observações: Status da campanha está presente no objeto.
+
+---
+
+## 7. Simular envio da campanha
+
+- Endpoint: /api/v1/mtrk/campaigns/[cid]/simulate-send
+- Método: POST
+- Payload: Não usa body, só o param [cid]
+- Response:
+  {
+    "cid": "string",
+    "sent": number,
+    "delivered": number,
+    "open": number,
+    "click": number,
+    "bounce": number
+  }
+- Fluxo: Chamar endpoint passando o cid da campanha.
+- Observações: 
+  - Se já foi simulada, retorna erro 409.
+  - Se não há contatos, erro 400.
+  - Se campanha não existe, erro 404.
+
+---
+
+## 8. Métricas / Dashboard
+
+- Endpoint: (Não encontrado endpoint REST para métricas, apenas gravação interna)
+- Método: N/A
+- Payload: N/A
+- Response: N/A
+- Fluxo: N/A
+- Observações: Métricas são salvas no banco, mas não há endpoint para consulta via frontend. Só disponível via SQL ou implementação futura.
+
+---
+
+Se precisar de detalhes de algum fluxo ou endpoint específico, posso aprofundar a análise.
